@@ -1,0 +1,8 @@
+# 本地 Rclone 配置和运行日志
+rclone.conf
+*.log
+
+# 编辑器和操作系统生成文件
+.DS_Store
+.idea/
+.vscode/
