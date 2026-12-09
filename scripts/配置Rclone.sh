@@ -12,7 +12,7 @@ if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
 用法：bash 配置Rclone.sh
 
 启动简体中文配置界面，支持 MEGA、Google Drive、Microsoft OneDrive、
-Dropbox、Amazon S3 和 WebDAV。
+Dropbox、Amazon S3 和 WebDAV，也可查看、重命名或删除已有远程。
 
 配置通过仅监听本机并使用临时认证的 Rclone 控制接口提交；密码在中文界面
 中隐藏输入，不会放入命令行参数。Rclone 本体不作修改，OAuth 授权页面

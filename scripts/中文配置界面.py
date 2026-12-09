@@ -243,6 +243,59 @@ def 选择远程(api: RcloneAPI) -> tuple[str, str, str]:
     return 远程名, 类型, 服务名
 
 
+def 管理已有远程(api: RcloneAPI) -> bool:
+    远程列表 = sorted(str(名称).strip(":") for 名称 in api.请求("config/listremotes", {}).get("remotes", []))
+    if not 远程列表:
+        日志("信息", "当前配置中没有可管理的远程。")
+        return False
+
+    print("\n已有远程：")
+    for 序号, 名称 in enumerate(远程列表, 1):
+        print(f"  {序号}) {名称}")
+
+    while True:
+        回答 = input("请选择远程编号，或直接回车返回： ").strip()
+        if not 回答:
+            return False
+        if 回答.isdigit() and 1 <= int(回答) <= len(远程列表):
+            名称 = 远程列表[int(回答) - 1]
+            break
+        日志("警告", "远程编号无效，请重新选择。")
+
+    while True:
+        print(
+            f"\n管理远程“{名称}”：\n"
+            "  1) 重命名\n"
+            "  2) 删除\n"
+            "  3) 返回远程列表"
+        )
+        操作 = input("请输入操作编号： ").strip()
+        if 操作 == "1":
+            新名称 = input("请输入新的远程名称（仅限字母、数字、点、下划线和连字符）： ").strip()
+            if not 新名称 or not all(
+                字符.isascii() and (字符.isalnum() or 字符 in "_.-") for 字符 in 新名称
+            ):
+                日志("警告", "远程名称不能为空，且只能包含字母、数字、点、下划线和连字符。")
+                continue
+            if 新名称 in 远程列表:
+                日志("警告", f"远程名称“{新名称}”已存在。")
+                continue
+            api.请求("config/rename", {"new_name": 新名称, "old_name": 名称})
+            日志("成功", f"远程“{名称}”已重命名为“{新名称}”。")
+            return True
+        if 操作 == "2":
+            确信 = input(f"确认删除远程“{名称}”？删除后不可撤销。[y/N] ").strip().lower()
+            if 确信 not in {"y", "yes", "是"}:
+                日志("信息", "已取消删除。")
+                continue
+            api.请求("config/delete", {"name": 名称})
+            日志("成功", f"远程“{名称}”已删除。")
+            return True
+        if 操作 == "3":
+            return False
+        日志("警告", "操作编号无效，请重新选择。")
+
+
 def 配置远程(api: RcloneAPI, 名称: str, 类型: str) -> None:
     if 名称 in api.请求("config/listremotes", {}).get("remotes", []):
         raise RuntimeError(f"远程名称“{名称}”已存在；为避免覆盖，向导已退出。")
@@ -355,14 +408,30 @@ def 主程序() -> int:
     try:
         日志("信息", "正在安全启动仅监听本机的临时配置服务……")
         进程, api, 临时日志 = 启动配置服务()
-        远程名, 类型, 服务名 = 选择远程(api)
-        配置远程(api, 远程名, 类型)
-        远程列表 = api.请求("config/listremotes", {}).get("remotes", [])
-        if 远程名 not in 远程列表:
-            raise RuntimeError("配置流程结束，但未能确认远程名称已保存。")
-        日志("成功", f"{服务名} 远程“{远程名}”已配置并保存。")
-        print(f'可使用以下命令测试连接：rclone lsd "{远程名}:"')
-        return 0
+        while True:
+            print(
+                "\n请选择操作：\n"
+                "  1) 添加新远程\n"
+                "  2) 管理已有远程\n"
+                "  3) 退出"
+            )
+            操作 = input("请输入操作编号： ").strip()
+            if 操作 == "1":
+                远程名, 类型, 服务名 = 选择远程(api)
+                配置远程(api, 远程名, 类型)
+                远程列表 = api.请求("config/listremotes", {}).get("remotes", [])
+                if 远程名 not in 远程列表:
+                    raise RuntimeError("配置流程结束，但未能确认远程名称已保存。")
+                日志("成功", f"{服务名} 远程“{远程名}”已配置并保存。")
+                print(f'可使用以下命令测试连接：rclone lsd "{远程名}:"')
+                return 0
+            if 操作 == "2":
+                管理已有远程(api)
+                continue
+            if 操作 == "3":
+                日志("信息", "已退出配置向导。")
+                return 0
+            日志("警告", "操作编号无效，请重新选择。")
     except (EOFError, KeyboardInterrupt):
         日志("信息", "已取消配置；如配置尚未完成，不会报告成功。")
         提示检查未完成配置()
