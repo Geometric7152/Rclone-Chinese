@@ -18,29 +18,65 @@ Rclone-Chinese 是面向简体中文用户的 Rclone 外围脚本与文档项目
 | 功能 | 状态 |
 | --- | --- |
 | 环境与 Rclone 安装检查 | 已实现：`scripts/环境检查.sh` |
+| 中文远程配置界面 | 已实现：`scripts/配置Rclone.sh`；配置字段通过 Rclone 本地 API 逐项显示，未收录字段会保留原始名称或说明；OAuth 授权可能仍显示英文 |
 | 通用中文备份、远端校验和版本保留 | 已实现：`scripts/备份.sh` |
 | 新目录恢复与恢复校验 | 已实现：`scripts/恢复.sh` |
 | 远程连通性检测 | 已实现：`scripts/云盘检测.sh` |
-| 云盘服务商专属授权流程 | 使用 Rclone 官方交互式配置；本项目不代替授权 |
+| 云盘服务商授权 | 配置表单使用中文界面；OAuth 和服务商授权按 Rclone 官方流程完成 |
 | 加密、数据库一致性快照、并发锁与断点编排 | 尚未实现；需要时请先自行设计和验证方案 |
 
 ## 系统要求
 
 - Linux 常见发行版；备份脚本需要 Bash 4 或更高版本及 `rclone`。
+- 一键安装和中文配置向导需要 Python 3、`curl`；首次安装 Rclone 还需要 `gpg`、`unzip`、`sha256sum` 等常见工具。
 - 脚本还使用 `date`、`dirname`、`find`、`du`、`grep`、`mkdir`、`mktemp`、`mv`、`readlink`、`rm`、`sed`、`sort` 和 `tail` 等常见 Linux 命令。
 - 使用 `rclone check` 校验；对应远程后端必须支持 Rclone 所需的校验能力。若后端不支持哈希，Rclone 可能使用其他校验方式或报告不支持，需以实际测试为准。
 - BusyBox 环境未作为完整支持目标；其 Bash 版本和工具选项可能不兼容。建议在目标机器运行 `bash scripts/环境检查.sh` 并完成小规模备份验证。
 
 ## 安装
 
-1. 安装 Rclone，确认 `rclone version` 可运行。安装方式请参考 [Rclone 官方安装文档](https://rclone.org/install/)。
-2. 获取本项目文件并赋予脚本执行权限：
+### SSH 一键安装与中文配置
+
+在 Linux SSH 终端运行以下命令。脚本会在未安装时下载并验证 Rclone 官方安装包；如果已安装则保留现有版本，然后启动中文配置界面：
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/Geometric7152/Rclone-Chinese/main/setup.sh" -o /tmp/rclone-chinese-setup.sh \
+  && bash /tmp/rclone-chinese-setup.sh
+```
+
+安装器仅支持 Linux，并要求 Python 3。配置密码在中文界面中隐藏输入；Rclone 本体不修改。部分不常见配置项会显示原始技术字段或 Rclone 官方说明，OAuth 授权页面也可能仍为英文。首次使用前请审阅脚本；网络中断时可从本项目仓库获取 [setup.sh](setup.sh) 检查内容。
+
+若希望先查看再执行，可先单独下载并阅读脚本：
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/Geometric7152/Rclone-Chinese/main/setup.sh" -o /tmp/rclone-chinese-setup.sh
+less /tmp/rclone-chinese-setup.sh
+bash /tmp/rclone-chinese-setup.sh
+```
+
+指定 Rclone 配置文件路径时，可在执行安装器前设置 `RCLONE_CONFIG`：
+
+```bash
+RCLONE_CONFIG="/安全路径/rclone.conf" bash /tmp/rclone-chinese-setup.sh
+```
+
+### 获取备份工具
+
+一键安装入口只负责安装 Rclone 并创建远程配置。要使用本项目的备份、恢复等脚本，请获取完整仓库：
+
+```bash
+git clone https://github.com/Geometric7152/Rclone-Chinese.git
+cd Rclone-Chinese
+bash scripts/环境检查.sh
+```
+
+也可按 Rclone 官方安装文档单独安装 Rclone，再获取本项目文件并赋予脚本执行权限：
 
    ```bash
    chmod +x scripts/*.sh examples/*.sh
    ```
 
-3. 运行环境检查：
+运行环境检查：
 
    ```bash
    bash scripts/环境检查.sh
@@ -48,14 +84,13 @@ Rclone-Chinese 是面向简体中文用户的 Rclone 外围脚本与文档项目
 
 ## 配置与首次使用
 
-先按 Rclone 官方流程创建远程配置。交互配置可能要求浏览器授权；在无桌面服务器上请按 Rclone 官方说明使用远程授权流程。
+在已获取完整仓库的情况下，也可直接启动中文配置界面：
 
 ```bash
-rclone config
-rclone listremotes
+bash scripts/配置Rclone.sh
 ```
 
-配置文件通常位于用户配置目录。可用 `rclone config file` 查看路径；脚本支持 `--config` 指定其他配置文件。配置文件包含敏感信息，必须限制文件权限，切勿提交到仓库或粘贴到公开日志。
+向导使用中文菜单选择服务商和远程名称，通过仅监听本机并使用临时认证的 Rclone 配置 API 逐项完成配置。常见字段有中文名称和说明；未收录字段会显示原始字段名称或 Rclone 原始说明，OAuth 授权页面可能仍为英文。中途取消时，Rclone 可能已保存不完整远程；向导会提示检查，并说明如何在确认后手动删除。默认配置文件由 Rclone 选择；如需指定其他文件，可设置 `RCLONE_CONFIG` 环境变量后运行向导。配置文件包含敏感信息，必须限制文件权限，切勿提交到仓库或粘贴到公开日志。
 
 备份示例（请替换路径和远程名称）：
 
